@@ -12,8 +12,8 @@
 #                probe wrote
 #   rerecord     the sandbox saved and loaded before every frame = without
 #   session      saved at a frame, a new host, loaded, finished = without
-#   turbo        the first half not read back: the rest the same, and the
-#                first half's pictures really not there
+#   turbo        the first half run as a Turbo seek runs it: everything the
+#                same, pictures too (every frame is read back all the same)
 #   teeth        the comparison sees Start pressed one frame later
 #   old pictures the same game with its pictures as GIF, PCX and BMP, the
 #                formats older OpenBOR builds took (chimera#342): it loads
@@ -128,13 +128,7 @@ same rerecord "$work/r.txt" "$work/w.txt" "save+load before every frame = straig
 same session "$work/s.txt" "$work/w.txt" "saved at frame 1000 (walking in the level), loaded into a new host = straight"
 
 "$native" "$work/game" --frames $frames "${movie[@]}" --turbo > "$work/t.txt" 2> "$work/t.err"
-digests "$work/t.txt" | grep -v '^videoHash=' > "$work/t.d"
-digests "$work/n.txt" | grep -v '^videoHash=' > "$work/n.d"
-if cmp -s "$work/t.d" "$work/n.d" && [ "$(value "$work/t.txt" videoHash)" != "$(value "$work/n.txt" videoHash)" ]; then
-	pass "turbo: the first half not read back - the second half's pictures, the sound, the steps and the probe the same; the first half's pictures not there"
-else
-	fail "turbo"; diff "$work/t.d" "$work/n.d" | head
-fi
+same turbo "$work/t.txt" "$work/n.txt" "the first half run as a Turbo seek runs it, and still read back: every picture, the sound, the steps and the probe the same"
 
 late=(--press 300:P1Start:4 --press 401:P1Start:4 --press 500:P1Start:4 --press 600:P1Start:4 --press 700:P1Start:4 "${play[@]}")
 "$native" "$work/game" --frames 1000 "${late[@]}" > "$work/late.txt" 2> /dev/null

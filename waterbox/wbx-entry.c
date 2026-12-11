@@ -20,9 +20,6 @@
 
 static char g_load_error[1024];
 
-/* Turbo: the picture is not read back; the game draws whatever happens */
-ECL_INVISIBLE int chimera_render_enabled = 1;
-
 ECL_EXPORT const char *GetLoadError(void) { return g_load_error; }
 
 ECL_EXPORT int Init(void) { return bordrv_init(g_load_error, (int)sizeof g_load_error); }
@@ -32,10 +29,12 @@ ECL_EXPORT void SetButton(int32_t index, int32_t state) { bordrv_set_button(inde
 ECL_EXPORT void FrameAdvance(uint64_t packed)
 {
 	(void)packed;
-	bordrv_frame(chimera_render_enabled);
+	bordrv_frame();
 }
 
-ECL_EXPORT void SetRenderingEnabled(int on) { chimera_render_enabled = on != 0; }
+/* Turbo changes nothing here: every frame is drawn and read back all the
+ * same (openbor-driver.c, "picture") */
+ECL_EXPORT void SetRenderingEnabled(int on) { (void)on; }
 
 ECL_EXPORT uint32_t *GetVideoBgra(void)
 {

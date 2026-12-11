@@ -87,13 +87,11 @@ static struct
 	int spins;            /* clock reads and empty event polls since it moved */
 	int pictured;         /* this frame drew a picture */
 	int input_read;
-	int render;
 
 	uint8_t keyboard[SDL_NUM_SCANCODES];
 	uint8_t buttons[BOR_BTN_COUNT];
 
-	uint32_t picture[BOR_MAX_W * BOR_MAX_H];
-	int width, height;
+	int width, height;    /* the picture's, set on every frame presented */
 
 	SDL_AudioCallback audio_cb;
 	void *audio_user;
@@ -215,6 +213,17 @@ int bordrv_idle_pump(void) { return spun_out(); }
 
 /* ---------------------------------------------------------------- picture */
 
+/* The picture handed out is in no savestate, and it is read back on every
+ * frame, drawn or not. Chimera's Turbo seek runs frames without drawing
+ * them and stores states on the way, and a state stored there must be the
+ * same bytes as one stored after the same frames drawn. Every frame
+ * presented writes the whole picture again and nothing reads it back, so
+ * it is only output. But SDL's read back runs on the game's stack, which a
+ * state holds, and leaves its bytes there below the stack in use: skipped
+ * on some frames, the stack would not be the same. OpenBOR draws every
+ * frame anyway, so skipping the read back saved little. */
+ECL_INVISIBLE static uint32_t g_picture[BOR_MAX_W * BOR_MAX_H];
+
 void bordrv_present(void *renderer)
 {
 	if (!g.on_game) return;
@@ -222,8 +231,7 @@ void bordrv_present(void *renderer)
 	int w = 0, h = 0;
 	if (r && SDL_GetRendererOutputSize(r, &w, &h) == 0 && w > 0 && h > 0 && w <= BOR_MAX_W && h <= BOR_MAX_H)
 	{
-		if (g.render)
-			SDL_RenderReadPixels(r, NULL, SDL_PIXELFORMAT_ARGB8888, g.picture, w * 4);
+		SDL_RenderReadPixels(r, NULL, SDL_PIXELFORMAT_ARGB8888, g_picture, w * 4);
 		g.width = w;
 		g.height = h;
 		g.pictured = 1;
@@ -481,7 +489,6 @@ int bordrv_init(char *err, int errsz)
 	/* The game starts on its own stack and runs until OpenBOR has loaded
 	 * it (its loading screens are frames before the movie's first), then to
 	 * the end of that frame: a game that cannot load is refused here. */
-	g.render = 1;
 	g.game_sp = chimera_co_create(8u << 20);
 	if (!g.game_sp)
 	{
@@ -511,9 +518,8 @@ int bordrv_init(char *err, int errsz)
 	return 1;
 }
 
-void bordrv_frame(int render)
+void bordrv_frame(void)
 {
-	g.render = render;
 	g.input_read = 0;
 	g.pictured = 0;
 	send_keys();
@@ -525,7 +531,7 @@ const uint32_t *bordrv_video(int *w, int *h)
 {
 	*w = g.width ? g.width : 320;
 	*h = g.height ? g.height : 240;
-	return g.picture;
+	return g_picture;
 }
 
 const int16_t *bordrv_audio(int *n)

@@ -29,7 +29,7 @@ extern "C" {
 /* --- the calls of wbx-entry.c */
 int bordrv_init(char *err, int errsz);
 void bordrv_set_button(int index, int on);
-void bordrv_frame(int render);
+void bordrv_frame(void);
 const uint32_t *bordrv_video(int *w, int *h);
 const int16_t *bordrv_audio(int *n);
 int bordrv_input_was_read(void);

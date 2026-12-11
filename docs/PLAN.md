@@ -111,3 +111,33 @@ load image file 'data/chars/hero/stand.gif'", and with the readers back but
 not the shadows it crashed at the player select screen. The gate passes, 21
 of 21; the frontend tests, 5 of 5. The two games in the issue were not tried
 here.
+
+## A state stored in a Turbo seek is the one stored drawn (2026-12-11)
+
+Chimera's Turbo seek runs frames without drawing them
+(`SetRenderingEnabled(0)`) and stores states on the way, and TAStudio's
+state history check compares those states with states stored on the same
+frames played normally. Here they were not the same bytes. The picture
+handed out was in the driver's state (`g.picture`), as was the drawing
+switch (`g.render`). And skipping SDL's read back of the picture on a frame
+not drawn left the game's own stack (`coroutine.c`, which a state holds)
+different: the read back's calls leave their bytes there, below the part of
+the stack in use, a few hundred bytes in its top 4 KB. Reading the picture
+in the format SDL's window has (no conversion) still left 45 bytes there.
+
+So the picture is now in no state (`ECL_INVISIBLE g_picture`): every frame
+presented writes all of it again and nothing reads it back. And it is read
+back on every frame, drawn or not: OpenBOR draws every frame anyway, so
+skipping only the read back saved little. `SetRenderingEnabled` does
+nothing now, and the drawing switch is gone. The gate's test "turbo" now
+asks that a run whose first half is run as a Turbo seek runs it is the same
+as one drawn, pictures included. A state of the test game's project at
+frame 1000, every frame drawn, went from 2,773,938 to 2,462,648 bytes.
+
+The owner decided that every core's test script runs Chimera's check for
+this (user-decided, 2026-12-10). The frontend test's `engine:turbo-states`
+plays the test game's project and compares the states at frames 400, 700
+and 1000 stored drawn and not drawn (`chimera-run --check-turbo-states`,
+about 1.5 seconds). Before the change it found the switch, the picture and
+four places on the game's stack; with the read back skipped again on
+frames not drawn, broken on purpose, it failed on the game's stack.
